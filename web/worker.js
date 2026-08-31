@@ -94,7 +94,15 @@ async function generate(prompt, options = {}) {
     repetitionPenalty = 1.15,
   } = options;
 
-  const promptIds = Array.from(tokenizer.encode(prompt));
+  // "Q: <prompt>\nA:" priming — same manual trick that already worked,
+  // just automated. Works as plain in-context priming on a completion-
+  // trained model too, but is far more reliable (actually stops instead of
+  // rambling into a fabricated next question) after retraining with
+  // `python train-lora.py --format qa`, which bakes this exact pattern —
+  // and an EOS right after each answer — into the weights. See chat_data.py
+  // / train-lora.py docstring.
+  const wrapped = `Q: ${prompt}\nA:`;
+  const promptIds = Array.from(tokenizer.encode(wrapped));
   const ids = [...promptIds];
   const promptLen = ids.length;
   const seen = new Set(ids);
@@ -139,14 +147,26 @@ async function generate(prompt, options = {}) {
 
     const generatedCount = ids.length - promptLen;
     const elapsedSec = (performance.now() - start) / 1000;
+    const text = tokenizer.decode(ids.slice(promptLen));
+    const trimmed = trimAtNextQuestion(text);
     self.postMessage({
       type: "token",
-      text: tokenizer.decode(ids.slice(promptLen)),
+      text: trimmed,
       tokensPerSecond: elapsedSec > 0 ? generatedCount / elapsedSec : 0,
     });
+    // The model doesn't always cleanly emit EOS (especially without the
+    // --format qa retrain) — if it starts fabricating a new "Q:" turn,
+    // that's a good enough signal the answer is over.
+    if (trimmed !== text) break;
   }
 
-  self.postMessage({ type: "done", text: tokenizer.decode(ids.slice(promptLen)) });
+  self.postMessage({ type: "done", text: trimAtNextQuestion(tokenizer.decode(ids.slice(promptLen))) });
+}
+
+// Stop-string safety net: truncate at the start of a fabricated next turn.
+function trimAtNextQuestion(text) {
+  const idx = text.indexOf("\nQ:");
+  return idx === -1 ? text : text.slice(0, idx).trimEnd();
 }
 
 self.onmessage = async (event) => {

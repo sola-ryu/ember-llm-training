@@ -2,20 +2,24 @@
 
 No build step — plain ES modules loaded from CDN.
 
-Free-form style completion, not chat/QA: give it a prompt, it continues in
-the fine-tuned corpus's voice. Nonsensical or inaccurate output is expected
-and fine — this isn't meant to be useful, just Ember-2 rambling in style. A
-chat + retrieval-augmented-answers version was tried first and dropped: it
-mostly echoed retrieved corpus lines verbatim; see AGENTS.md for the
-diagnosis and why this simpler completion approach replaced it.
+Style completion with a light chat feel: every prompt gets wrapped as
+`Q: <prompt>\nA:` (`worker.js`) before hitting the model, and generation
+stops at EOS or if it starts fabricating a new `Q:` turn. Nonsensical or
+inaccurate output is expected and fine — this isn't meant to be useful,
+just Ember-2 answering in style. Train with `python train-lora.py --format
+qa` (see AGENTS.md Step 7) so the model actually learned this pattern
+instead of it being pure in-context priming; `--format completion` (the
+default) still works with the same worker.js wrapping, just less reliably.
+A full chat+RAG version was tried first and dropped: it mostly echoed
+retrieved corpus lines verbatim; see AGENTS.md Step 5 for the diagnosis.
 
 ## 1. Get model files here
 
 Run the pipeline from the repo root, then copy the export into `web/model/`:
 
 ```
-python train-lora.py --merge          # Step 1 + 2
-python export_onnx.py --quant int8    # Step 3
+python train-lora.py --format qa --merge   # Step 1 + 2 (chat-feel training)
+python export_onnx.py --quant int8         # Step 3
 mkdir -p web/model
 cp ember2-onnx/tokenizer.json ember2-onnx/tokenizer_config.json \
    ember2-onnx/model_int8.onnx \

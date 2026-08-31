@@ -106,3 +106,14 @@ Build a lightweight, fun, ultra-tiny in-browser chatbot using **SurjoLabs/Ember-
       by giving the model real sentence-to-sentence transitions to learn from. `web/` generates
       free-form style continuations from a raw prompt — no retrieval, no chat template. Goal is
       fun/loose in-voice rambling, not accuracy.
+- [x] **Step 7:** Lightweight "chat" feel, same architecture. A manual `Q: <prompt>\nA:`
+      priming trick already worked informally; `train-lora.py --format qa` bakes it into the
+      *same* block-packing training (still plain text, still no ChatML/system-role/RAG) so it's
+      reliable instead of accidental — each corpus line becomes `Q: <synthetic question>\nA:
+      <line>` with an EOS after each pair (`chat_data.format_qa_pair`, reusing the topic/
+      question heuristic from the earlier chat+RAG attempt, minus all its system-message/
+      context-duplication baggage). `web/worker.js` wraps every prompt the same way and adds a
+      `\nQ:` stop-string check as a safety net for when the model doesn't cleanly emit EOS
+      (verified: it doesn't always, at 15 epochs / 360 steps — the stop-string catches it when
+      that happens). No ONNX/export changes needed, same graph — only the training data and a
+      few lines of `worker.js` changed.

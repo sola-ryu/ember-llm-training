@@ -78,6 +78,19 @@ def build_example(chunk: str, rng: random.Random) -> dict:
     }
 
 
+def format_qa_pair(chunk: str, rng: random.Random) -> str:
+    """Plain-text `Q: ...\\nA: ...` pair — no ChatML, no system/context
+    wrapping, just the raw pattern (same one a user found worked fine via
+    manual prompting). Used by train-lora.py's `--format qa` block-packing
+    mode: the whole point is to keep the block-packing training approach
+    that actually worked (see AGENTS.md Step 6) and only change what text
+    goes into the stream, not how it's trained.
+    """
+    topic = extract_topic(chunk)
+    question = rng.choice(QUESTION_TEMPLATES).format(topic=topic)
+    return f"Q: {question}\nA: {chunk}\n"
+
+
 def load_examples(corpus_path: str, seed: int = 42, min_chars: int = 3) -> list[dict]:
     rng = random.Random(seed)
     examples = []

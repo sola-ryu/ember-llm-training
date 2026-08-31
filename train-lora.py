@@ -1,24 +1,34 @@
 """Step 1: LoRA fine-tune SurjoLabs/Ember-2 on a personal writing corpus for
-free-form style continuation (not chat/QA — see AGENTS.md for why that was
-tried and dropped).
+free-form style continuation or a lightweight "Q: ...\\nA: ..." chat feel
+(--format qa) — plain text either way, no ChatML/chat_template, no RAG (see
+AGENTS.md Step 5 for why that fancier approach was tried and dropped).
 
-corpus.txt lines are concatenated (EOS-separated) into one long token stream
-and packed into contiguous BLOCK_SIZE blocks, like a standard domain-
-adaptation pretrain (transformers' run_clm.py "group_texts" pattern) —
-NOT trained as isolated per-line examples. The isolated-line version taught
+Either way, corpus.txt is concatenated into one long token stream and
+packed into contiguous BLOCK_SIZE blocks, like a standard domain-adaptation
+pretrain (transformers' run_clm.py "group_texts" pattern) — NOT trained as
+isolated per-line/per-example examples. The isolated-example version taught
 the model to reproduce one memorized line and then have nothing learned for
 what comes next; packing blocks means every training example actually
-contains multiple consecutive original lines, so the model has to learn
-real sentence-to-sentence transitions in your voice, which is what makes
-free continuation flow instead of collapsing into gibberish immediately
-after one memorized sentence ends.
+contains multiple consecutive original lines (or Q/A pairs), so the model
+has to learn real transitions instead of collapsing into gibberish right
+after one memorized bit ends.
 
-    python train-lora.py [--corpus corpus.txt] [--epochs 15] [--merge]
+--format completion (default): raw corpus lines, EOS-separated. Free-form
+style continuation from any prompt.
+--format qa: each line becomes "Q: <synthetic question>\\nA: <line>" (see
+chat_data.format_qa_pair), EOS after each pair. Bakes in the same "Q:
+...\\nA:" priming pattern that already worked via manual prompting, so the
+web demo can wrap a prompt that way automatically and get a real answer
+that reliably stops (via EOS or the "\\nQ:" stop-string worker.js also
+checks for) instead of rambling into a fabricated next question.
+
+    python train-lora.py [--format qa] [--epochs 15] [--merge]
 
 Run merge_lora.py separately (Step 2) unless --merge is passed here.
 """
 
 import argparse
+import random
 
 import torch
 from datasets import Dataset
@@ -33,6 +43,7 @@ from transformers import (
 )
 
 import config
+from chat_data import format_qa_pair
 
 
 def parse_args():
@@ -40,6 +51,12 @@ def parse_args():
     p.add_argument("--corpus", default=config.CORPUS_PATH)
     p.add_argument("--output-dir", default=config.LORA_OUTPUT_DIR)
     p.add_argument("--block-size", type=int, default=config.BLOCK_SIZE)
+    p.add_argument(
+        "--format",
+        choices=["completion", "qa"],
+        default="completion",
+        help="'completion': raw corpus text. 'qa': Q:/A: pairs for chat-like priming.",
+    )
     p.add_argument("--epochs", type=float, default=15)
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--grad-accum", type=int, default=2)
@@ -55,13 +72,18 @@ def parse_args():
     return p.parse_args()
 
 
-def build_block_dataset(tokenizer, corpus_path: str, block_size: int) -> Dataset:
+def build_block_dataset(
+    tokenizer, corpus_path: str, block_size: int, fmt: str = "completion", seed: int = 42
+) -> Dataset:
+    rng = random.Random(seed)
     all_ids = []
     with open(corpus_path, encoding="utf-8") as f:
         for line in f:
             text = line.strip()
             if len(text) < 3:
                 continue
+            if fmt == "qa":
+                text = format_qa_pair(text, rng)
             all_ids.extend(tokenizer(text)["input_ids"])
             all_ids.append(tokenizer.eos_token_id)
 
@@ -105,8 +127,10 @@ def main():
     model = get_peft_model(model, lora_config)
     model.print_trainable_parameters()
 
-    print(f"Packing {args.corpus} into block_size={args.block_size} blocks...")
-    dataset = build_block_dataset(tokenizer, args.corpus, args.block_size)
+    print(f"Packing {args.corpus} (format={args.format}) into block_size={args.block_size} blocks...")
+    dataset = build_block_dataset(
+        tokenizer, args.corpus, args.block_size, fmt=args.format, seed=args.seed
+    )
     print(f"{len(dataset)} blocks ({len(dataset) * args.block_size} tokens)")
 
     training_args = TrainingArguments(

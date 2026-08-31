@@ -21,7 +21,7 @@ worker.onmessage = (event) => {
     case "ready":
       ready = true;
       sendBtn.disabled = false;
-      sendBtn.textContent = "Generate";
+      sendBtn.textContent = "Ask";
       break;
     case "token":
       outputEl.textContent = text;
@@ -30,12 +30,12 @@ worker.onmessage = (event) => {
     case "done":
       outputEl.textContent = text;
       sendBtn.disabled = false;
-      sendBtn.textContent = "Generate";
+      sendBtn.textContent = "Ask";
       break;
     case "error":
       outputEl.textContent = `Error: ${text}`;
       sendBtn.disabled = false;
-      sendBtn.textContent = "Generate";
+      sendBtn.textContent = "Ask";
       break;
   }
 };
@@ -48,7 +48,7 @@ function send() {
   outputEl.textContent = "";
   statsEl.textContent = "";
   sendBtn.disabled = true;
-  sendBtn.textContent = "Generating...";
+  sendBtn.textContent = "Thinking...";
 
   worker.postMessage({
     type: "generate",
