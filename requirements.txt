@@ -1,0 +1,7 @@
+torch>=2.2
+transformers>=4.44
+peft>=0.11
+datasets>=2.19
+onnx>=1.16
+onnxruntime>=1.17
+onnxscript>=0.7  # torch>=2.7's dynamo-based ONNX exporter requires this

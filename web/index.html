@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ember-2 Chat</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 640px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      font: inherit;
+      padding: 0.5rem;
+    }
+    #output {
+      white-space: pre-wrap;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      padding: 0.75rem;
+      min-height: 4rem;
+      margin-top: 0.75rem;
+    }
+    #stats {
+      color: #666;
+      font-size: 0.85rem;
+    }
+    button {
+      margin-top: 0.5rem;
+      padding: 0.4rem 1rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>Ember-2 (LoRA fine-tuned)</h1>
+  <p>
+    ~2.96M params, running fully in-browser via ONNX Runtime Web. Free-form
+    style continuation, not a chatbot — it'll ramble in the fine-tuned
+    voice, often nonsensically. That's the point.
+  </p>
+
+  <textarea id="prompt" rows="3" placeholder="I really like pizza and"></textarea>
+  <br />
+  <button id="send">Loading model...</button>
+  <div id="stats"></div>
+  <div id="output"></div>
+
+  <script type="module" src="./ui.js"></script>
+</body>
+</html>
